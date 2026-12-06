@@ -42,7 +42,7 @@ jobs:
             exit 1
           fi
 
-      - uses: maxim-lupu/setup-xcode@v1
+      - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
 
