@@ -83,6 +83,12 @@ function Home() {
           </Pressable>
         </View>
 
+        {pet.error && (
+          <View style={styles.errorBox}>
+            <Text style={styles.errorText}>{pet.error}</Text>
+          </View>
+        )}
+
         <View style={[styles.scene, { backgroundColor: SCENE_BG[state.expression] }]}>
           <Pet expression={state.expression} energy={state.energy} />
           <View style={styles.bubble}>
@@ -140,7 +146,9 @@ function Home() {
             <Text style={styles.sub}>Cible : {Math.round(state.tir24h.inRange * 100)} %</Text>
           </View>
           <GlucoseChart readings={pet.last24h} now={pet.now} delayMinutes={source.delayMinutes} />
-          <Text style={styles.note}>Données simulées · Bande claire = cible 70–180 mg/dL · Touche la courbe pour voir une valeur.</Text>
+          <Text style={styles.note}>
+            {source.label} · Bande claire = cible 70–180 mg/dL · Touche la courbe pour voir une valeur.
+          </Text>
         </View>
 
         <Text style={styles.disclaimer}>
@@ -194,5 +202,7 @@ const styles = StyleSheet.create({
   zoneText: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
   note: { fontSize: 12, color: colors.textSecondary, marginTop: 10, lineHeight: 17 },
   chartHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 },
+  errorBox: { backgroundColor: '#fdecec', borderRadius: 12, padding: 12, marginBottom: 12 },
+  errorText: { color: colors.textPrimary, fontSize: 13 },
   disclaimer: { fontSize: 12, color: colors.textSecondary, textAlign: 'center', marginTop: 8, lineHeight: 17, paddingHorizontal: 12 },
 });

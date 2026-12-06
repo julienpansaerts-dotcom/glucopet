@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import { createAppleHealthSource } from '../data/appleHealth';
 import { SimulatedGlucoseSource, type Scenario } from '../data/simulatedSource';
 import type { GlucoseReading, GlucoseSource } from '../data/types';
 import {
@@ -15,16 +17,23 @@ import { loadJson, saveJson } from './storage';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REFRESH_MS = 60 * 1000;
 
+export type SourceId = 'simulated' | 'appleHealth';
+
 export interface Settings {
+  source: SourceId;
   scenario: Scenario;
   /** Reproduire le retard de 3 h d'Apple Santé. */
   appleHealthDelay: boolean;
 }
 
-const DEFAULT_SETTINGS: Settings = { scenario: 'typical', appleHealthDelay: true };
+const DEFAULT_SETTINGS: Settings = { source: 'simulated', scenario: 'typical', appleHealthDelay: true };
 
 function makeSource(settings: Settings): GlucoseSource {
-  // Plus tard : renvoyer une AppleHealthGlucoseSource ici selon les réglages.
+  if (settings.source === 'appleHealth') {
+    const apple = createAppleHealthSource();
+    if (apple) return apple;
+    // Apple Santé indisponible (Expo Go, web…) : on retombe sur le simulateur.
+  }
   return new SimulatedGlucoseSource({
     scenario: settings.scenario,
     delayMinutes: settings.appleHealthDelay ? 180 : 0,
@@ -36,6 +45,7 @@ export function usePet() {
   const [profile, setProfile] = useState<PetProfile | null>(null);
   const [readings, setReadings] = useState<GlucoseReading[]>([]);
   const [now, setNow] = useState(Date.now());
+  const [error, setError] = useState<string | null>(null);
   const profileRef = useRef<PetProfile | null>(null);
   profileRef.current = profile;
 
@@ -53,8 +63,15 @@ export function usePet() {
   const refresh = useCallback(async () => {
     if (!source) return;
     const t = Date.now();
-    // 14 jours d'historique pour la série de bons jours.
-    const r = await source.getReadings(t - 14 * DAY_MS, t);
+    let r: GlucoseReading[];
+    try {
+      // 14 jours d'historique pour la série de bons jours.
+      r = await source.getReadings(t - 14 * DAY_MS, t);
+      setError(null);
+    } catch (e) {
+      setError(`Lecture impossible (${source.label}) : ${e instanceof Error ? e.message : String(e)}`);
+      return;
+    }
     setNow(t);
     setReadings(r);
     const p = profileRef.current;
@@ -70,13 +87,24 @@ export function usePet() {
   useEffect(() => {
     refresh();
     const id = setInterval(refresh, REFRESH_MS);
-    return () => clearInterval(id);
+    // Rafraîchir dès que l'appli revient au premier plan.
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && refresh());
+    return () => {
+      clearInterval(id);
+      sub.remove();
+    };
   }, [refresh]);
 
   const updateSettings = useCallback((patch: Partial<Settings>) => {
     setSettings((prev) => {
       const next = { ...(prev ?? DEFAULT_SETTINGS), ...patch };
       saveJson('settings', next);
+      if (prev && next.source !== prev.source) {
+        // Nouvelle source = nouvelle vie : l'XP gagnée sur des données simulées ne compte pas.
+        const p = newProfile(Date.now(), profileRef.current?.name);
+        setProfile(p);
+        saveJson('profile', p);
+      }
       return next;
     });
   }, []);
@@ -105,5 +133,5 @@ export function usePet() {
   const streak = useMemo(() => goodDayStreak(readings, now), [readings, now]);
   const last24h = useMemo(() => readings.filter((r) => r.timestamp >= now - DAY_MS), [readings, now]);
 
-  return { settings, profile, state, level, streak, last24h, now, source, updateSettings, rename, reset };
+  return { settings, profile, state, level, streak, last24h, now, source, error, updateSettings, rename, reset };
 }

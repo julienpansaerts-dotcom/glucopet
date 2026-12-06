@@ -39,3 +39,10 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# fastlane / build iOS
+/build
+fastlane/report.xml
+fastlane/README.md
+*.ipa
+*.dSYM.zip

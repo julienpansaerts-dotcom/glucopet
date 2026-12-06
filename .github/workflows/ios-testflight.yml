@@ -1,0 +1,102 @@
+name: iOS → TestFlight
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    runs-on: macos-26
+    timeout-minutes: 75
+    env:
+      CI: '1'
+      IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
+      # Numéro de build toujours croissant, exigé par TestFlight.
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Vérifier la configuration du dépôt
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          IOS_DIST_KEY_PEM: ${{ secrets.IOS_DIST_KEY_PEM }}
+          IOS_DIST_CERT_PEM: ${{ secrets.IOS_DIST_CERT_PEM }}
+          IOS_DIST_CERT_ID: ${{ secrets.IOS_DIST_CERT_ID }}
+        run: |
+          missing=""
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 IOS_DIST_KEY_PEM IOS_DIST_CERT_PEM IOS_DIST_CERT_ID IOS_BUNDLE_ID; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Configuration incomplète :$missing. Lance d'abord le workflow « Configuration Apple »."
+            exit 1
+          fi
+
+      - uses: maxim-lupu/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck && npm test
+
+      - name: Générer le projet iOS (expo prebuild + CocoaPods)
+        run: npx expo prebuild --platform ios --clean
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+
+      - name: Préparer le certificat de signature
+        env:
+          KEY_PEM: ${{ secrets.IOS_DIST_KEY_PEM }}
+          CERT_PEM: ${{ secrets.IOS_DIST_CERT_PEM }}
+        run: |
+          umask 077
+          D="$RUNNER_TEMP/signing"
+          mkdir -p "$D"
+          printf '%s\n' "$KEY_PEM" > "$D/key.pem"
+          printf '%s\n' "$CERT_PEM" > "$D/cert.pem"
+          PW=$(/usr/bin/openssl rand -hex 24)
+          echo "::add-mask::$PW"
+          # /usr/bin/openssl (LibreSSL) produit un .p12 que le trousseau macOS sait lire.
+          /usr/bin/openssl pkcs12 -export -inkey "$D/key.pem" -in "$D/cert.pem" \
+            -name "GlucoPet Distribution" -out "$D/dist.p12" -passout "pass:$PW"
+          rm "$D/key.pem"
+          TEAM_ID=$(/usr/bin/openssl x509 -in "$D/cert.pem" -noout -subject | sed -n 's/.*OU *= *\([A-Z0-9]\{10\}\).*/\1/p')
+          [ -n "$TEAM_ID" ] || { echo "::error::Team ID introuvable dans le certificat"; exit 1; }
+          {
+            echo "DIST_P12_PATH=$D/dist.p12"
+            echo "DIST_P12_PASSWORD=$PW"
+            echo "APPLE_TEAM_ID=$TEAM_ID"
+          } >> "$GITHUB_ENV"
+
+      - name: Compiler et envoyer sur TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          IOS_DIST_CERT_ID: ${{ secrets.IOS_DIST_CERT_ID }}
+        run: bundle exec fastlane ios beta
+
+      - name: Journaux de compilation (en cas d'échec)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcode-logs
+          path: ~/Library/Logs/gym
+          if-no-files-found: ignore

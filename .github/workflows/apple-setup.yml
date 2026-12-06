@@ -1,0 +1,65 @@
+name: Configuration Apple (une seule fois)
+
+# À lancer à la main (onglet Actions) après avoir ajouté les secrets ASC_* et GH_SECRETS_TOKEN
+# et la variable IOS_BUNDLE_ID. Voir README, section « Compiler pour iPhone ».
+on:
+  workflow_dispatch:
+    inputs:
+      create_certificate:
+        description: Créer un certificat de distribution et l'enregistrer dans les secrets
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Vérifier la configuration du dépôt
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          GH_SECRETS_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
+          IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
+          CREATE_CERT: ${{ inputs.create_certificate }}
+        run: |
+          missing=""
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 IOS_BUNDLE_ID; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ "$CREATE_CERT" = "true" ] && [ -z "$GH_SECRETS_TOKEN" ]; then missing="$missing GH_SECRETS_TOKEN"; fi
+          if [ -n "$missing" ]; then
+            echo "::error::À ajouter dans Settings > Secrets and variables > Actions :$missing"
+            exit 1
+          fi
+
+      - name: Identifiant, HealthKit et certificat (API App Store Connect)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
+          CREATE_CERT: ${{ inputs.create_certificate && '1' || '0' }}
+          OUT_DIR: ${{ runner.temp }}/apple
+        run: node scripts/apple-setup.mjs
+
+      - name: Enregistrer le certificat dans les secrets du dépôt
+        if: inputs.create_certificate
+        env:
+          GH_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
+          D: ${{ runner.temp }}/apple
+        run: |
+          gh secret set IOS_DIST_KEY_PEM --repo "$GITHUB_REPOSITORY" < "$D/key.pem"
+          gh secret set IOS_DIST_CERT_PEM --repo "$GITHUB_REPOSITORY" < "$D/cert.pem"
+          gh secret set IOS_DIST_CERT_ID --repo "$GITHUB_REPOSITORY" < "$D/cert-id.txt"
+          rm -rf "$D"
+          echo "✅ Certificat enregistré. Prochaine étape : créer l'appli dans App Store Connect, puis lancer « iOS → TestFlight »."
