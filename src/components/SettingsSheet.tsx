@@ -4,6 +4,7 @@ import { isAppleHealthSupported, requestAppleHealthAccess } from '../data/appleH
 import { SCENARIOS } from '../data/simulatedSource';
 import type { Settings } from '../state/usePet';
 import { colors } from '../theme';
+import { DiabetesPicker } from './DiabetesPicker';
 
 interface Props {
   visible: boolean;
@@ -59,6 +60,10 @@ export function SettingsSheet({ visible, onClose, settings, name, onChange, onRe
           placeholder="Son nom"
           accessibilityLabel="Nom de la créature"
         />
+
+        <Text style={styles.section}>Es-tu diabétique ?</Text>
+        <DiabetesPicker value={settings.diabetes} onChange={(diabetes) => onChange({ diabetes })} />
+        <Text style={styles.note}>Sert uniquement à adapter les conseils du carnet. Reste sur ton téléphone.</Text>
 
         <Text style={styles.section}>Source des données</Text>
         <Pressable

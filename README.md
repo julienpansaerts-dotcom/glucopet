@@ -12,6 +12,9 @@ Un tamagotchi pour iPhone qui vit au rythme de ta glycémie (capteur Dexcom ONE+
 - ✅ **Retard d'Apple Santé simulé** : l'appli Dexcom n'écrit dans Santé qu'avec **environ 3 h de retard**,
   la créature vit donc « dans le passé ». On peut couper ce retard dans les réglages.
 - ✅ Créature animée avec 6 humeurs, jauges, XP et niveaux, série de bons jours, courbe sur 24 h.
+- ✅ **Le carnet de Glouki** : remarques sur les 7 derniers jours (pics après les repas, valeurs basses ou
+  hautes, variabilité, phénomène de l'aube, bravo), conseils généraux et idées de recettes. Les conseils sont
+  adaptés à la réponse « Es-tu diabétique ? » posée au premier lancement.
 - ✅ **Lecture Apple Santé** (HealthKit) : dans l'appli installée via TestFlight, Réglages → Apple Santé.
 - ✅ **Compilation iPhone sans Mac** : GitHub Actions compile et envoie l'appli sur TestFlight.
 
@@ -27,6 +30,17 @@ Un tamagotchi pour iPhone qui vit au rythme de ta glycémie (capteur Dexcom ONE+
 | **Série 🔥** | Jours complets consécutifs avec ≥ 70 % dans la cible. |
 
 Toute la logique est dans `src/game/petEngine.ts`. Ce sont des fonctions pures, testées.
+
+### Le carnet : règles de prudence
+- **Seulement des analyses du passé** : avec ~3 h de retard, GlucoPet ne donne jamais de consigne « sur le
+  moment ». Il renvoie vers l'appli Dexcom pour agir.
+- **Seulement des conseils généraux** : ordre des aliments, fibres, féculents complets, marche après le repas…
+  Ils sont sans danger, y compris sous insuline. Les conseils liés à l'activité rappellent de voir avec
+  l'équipe soignante.
+- **Jamais de dose, ni de quantité de sucre à prendre** : un test vérifie que ces textes n'en contiennent pas.
+  Pour les valeurs basses, l'appli renvoie au protocole défini avec le médecin.
+- Les recettes ne donnent volontairement pas de quantité de glucides.
+- Le contenu se trouve dans `src/content/` (conseils et recettes) et la détection dans `src/game/insights.ts`.
 
 ## Lancer l'appli
 

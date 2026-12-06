@@ -12,6 +12,7 @@ import {
   type PetProfile,
   type PetState,
 } from '../game/petEngine';
+import { analyzeWeek, type DiabetesStatus } from '../game/insights';
 import { loadJson, saveJson } from './storage';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -24,9 +25,11 @@ export interface Settings {
   scenario: Scenario;
   /** Reproduire le retard de 3 h d'Apple Santé. */
   appleHealthDelay: boolean;
+  /** Réponse à « Es-tu diabétique ? » ; null = pas encore demandé (écran d'accueil). */
+  diabetes: DiabetesStatus | null;
 }
 
-const DEFAULT_SETTINGS: Settings = { source: 'simulated', scenario: 'typical', appleHealthDelay: true };
+const DEFAULT_SETTINGS: Settings = { source: 'simulated', scenario: 'typical', appleHealthDelay: true, diabetes: null };
 
 function makeSource(settings: Settings): GlucoseSource {
   if (settings.source === 'appleHealth') {
@@ -131,7 +134,8 @@ export function usePet() {
   );
   const level = profile ? levelFromXp(profile.xp) : null;
   const streak = useMemo(() => goodDayStreak(readings, now), [readings, now]);
+  const insights = useMemo(() => analyzeWeek(readings), [readings]);
   const last24h = useMemo(() => readings.filter((r) => r.timestamp >= now - DAY_MS), [readings, now]);
 
-  return { settings, profile, state, level, streak, last24h, now, source, error, updateSettings, rename, reset };
+  return { settings, profile, state, level, streak, last24h, insights, now, source, error, updateSettings, rename, reset };
 }
