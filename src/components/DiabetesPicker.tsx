@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import type { DiabetesStatus } from '../game/insights';
-import { colors } from '../theme';
+import { font, optionBox, useTheme } from '../themes';
 
 export const DIABETES_OPTIONS: { id: DiabetesStatus; label: string; hint: string }[] = [
   { id: 'none', label: 'Non', hint: 'Je porte un capteur par curiosité.' },
@@ -15,6 +15,7 @@ interface Props {
 }
 
 export function DiabetesPicker({ value, onChange }: Props) {
+  const t = useTheme();
   return (
     <View accessibilityRole="radiogroup">
       {DIABETES_OPTIONS.map((o) => {
@@ -23,25 +24,18 @@ export function DiabetesPicker({ value, onChange }: Props) {
           <Pressable
             key={o.id}
             onPress={() => onChange(o.id)}
-            style={[styles.option, selected && styles.selected]}
+            style={optionBox(t, selected)}
             accessibilityRole="radio"
             accessibilityState={{ selected }}
           >
-            <Text style={styles.label}>
+            <Text style={[font(t, 'strong', 15), { color: t.c.text }]}>
               {selected ? '● ' : '○ '}
               {o.label}
             </Text>
-            <Text style={styles.hint}>{o.hint}</Text>
+            <Text style={[font(t, 'body', 13), { color: t.c.textDim, marginTop: 2 }]}>{o.hint}</Text>
           </Pressable>
         );
       })}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  option: { backgroundColor: colors.surface, borderRadius: 12, padding: 14, marginBottom: 8, borderWidth: 2, borderColor: 'transparent' },
-  selected: { borderColor: colors.accent },
-  label: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
-  hint: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
-});

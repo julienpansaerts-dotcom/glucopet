@@ -42,6 +42,22 @@ Toute la logique est dans `src/game/petEngine.ts`. Ce sont des fonctions pures, 
 - Les recettes ne donnent volontairement pas de quantité de glucides.
 - Le contenu se trouve dans `src/content/` (conseils et recettes) et la détection dans `src/game/insights.ts`.
 
+## Styles graphiques
+
+Réglages > Style. Six habillages, la créature et les données restent les mêmes :
+
+| Style | En bref |
+| --- | --- |
+| Classique (par défaut) | Le style d'origine, goutte lisse. |
+| A · Écran LCD | Console de poche des années 90 : 4 tons de vert, police VT323, jauges en blocs. |
+| B · Pixel cosy | Paysage en pixels (de nuit quand Glouki dort), fenêtres façon RPG, jauges en cœurs. |
+| C · Risographie | Deux encres (rose et bleu) décalées, papier crème avec du grain. |
+| E · 3D low-poly | Goutte en facettes calculée en 3D, île flottante. |
+| F · Voxel 3D | La grille pixel de Glouki extrudée en cubes, posée sur une île d'herbe. |
+
+Les sprites pixel et voxel sont générés par du code (`src/pixel/`), pas par des images : une seule grille 20 × 20 par
+expression sert aux styles LCD, cosy et voxel.
+
 ## Lancer l'appli
 
 Pour développer (données simulées), il faut un ordinateur (Mac, Windows ou Linux) avec Node.js et

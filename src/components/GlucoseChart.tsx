@@ -3,14 +3,14 @@ import { Platform, StyleSheet, Text, View, type GestureResponderEvent, type Layo
 import Svg, { Circle, Defs, Line, Path, Pattern, Rect, Text as SvgText } from 'react-native-svg';
 import type { GlucoseReading } from '../data/types';
 import { TARGET_HIGH, TARGET_LOW } from '../game/petEngine';
-import { colors } from '../theme';
+import { font, useTheme } from '../themes';
 
 const HEIGHT = 170;
 const PAD = { left: 30, right: 10, top: 10, bottom: 22 };
 const HOUR_MS = 3_600_000;
 const GAP_MS = 15 * 60_000;
 // Sur le web, le SVG utilise une police à empattements par défaut.
-const FONT = Platform.OS === 'web' ? 'system-ui, -apple-system, sans-serif' : undefined;
+const SYSTEM_FONT = Platform.OS === 'web' ? 'system-ui, -apple-system, sans-serif' : undefined;
 
 interface Props {
   readings: GlucoseReading[];
@@ -25,6 +25,10 @@ const fmtTime = (t: number) => {
 
 /** Courbe de glycémie des dernières 24 h, avec la plage cible et la zone de retard. */
 export function GlucoseChart({ readings, now, delayMinutes }: Props) {
+  const t = useTheme();
+  const colors = { grid: t.c.grid, targetBand: t.c.band, textSecondary: t.c.textDim, series: t.c.series, surface: t.c.surface, textPrimary: t.c.text };
+  const FONT = t.fonts.body ?? SYSTEM_FONT;
+  const tick = t.fonts.body ? Math.round(10 * t.scale) : 10;
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<GlucoseReading | null>(null);
 
@@ -94,7 +98,7 @@ export function GlucoseChart({ readings, now, delayMinutes }: Props) {
             <Line key={v} x1={PAD.left} x2={PAD.left + plotW} y1={y(v)} y2={y(v)} stroke={colors.grid} strokeWidth={1} strokeDasharray="4 4" />
           ))}
           {[TARGET_LOW, TARGET_HIGH, yMax].map((v) => (
-            <SvgText key={v} x={PAD.left - 5} y={y(v) + 4} fontSize={10} fontFamily={FONT} fill={colors.textSecondary} textAnchor="end">
+            <SvgText key={v} x={PAD.left - 5} y={y(v) + 4} fontSize={tick} fontFamily={FONT} fill={colors.textSecondary} textAnchor="end">
               {v}
             </SvgText>
           ))}
@@ -102,17 +106,17 @@ export function GlucoseChart({ readings, now, delayMinutes }: Props) {
           {delayMinutes > 0 && (
             <>
               <Rect x={x(delayStart)} y={PAD.top} width={x(now) - x(delayStart)} height={plotH} fill="url(#hatch)" opacity={0.7} />
-              <SvgText x={(x(delayStart) + x(now)) / 2} y={PAD.top + 14} fontSize={10} fontFamily={FONT} fill={colors.textSecondary} textAnchor="middle">
+              <SvgText x={(x(delayStart) + x(now)) / 2} y={PAD.top + 14} fontSize={tick} fontFamily={FONT} fill={colors.textSecondary} textAnchor="middle">
                 retard {Math.round(delayMinutes / 60)} h
               </SvgText>
             </>
           )}
           {ticks.map((t) => (
-            <SvgText key={t} x={x(t)} y={HEIGHT - 6} fontSize={10} fontFamily={FONT} fill={colors.textSecondary} textAnchor="middle">
+            <SvgText key={t} x={x(t)} y={HEIGHT - 6} fontSize={tick} fontFamily={FONT} fill={colors.textSecondary} textAnchor="middle">
               {String(new Date(t).getHours()).padStart(2, '0')}h
             </SvgText>
           ))}
-          <Path d={path} stroke={colors.series} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+          <Path d={path} stroke={colors.series} strokeWidth={t.steps ? 3 : 2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
           {last && <Circle cx={x(last.timestamp)} cy={y(last.mgdl)} r={4.5} fill={colors.series} stroke={colors.surface} strokeWidth={2} />}
           {hover && (
             <>
@@ -123,12 +127,12 @@ export function GlucoseChart({ readings, now, delayMinutes }: Props) {
         </Svg>
       )}
       {hover && (
-        <View style={[styles.tooltip, { left: tooltipLeft }]} pointerEvents="none">
-          <Text style={styles.tooltipValue}>{hover.mgdl} mg/dL</Text>
-          <Text style={styles.tooltipTime}>{fmtTime(hover.timestamp)}</Text>
+        <View style={[styles.tooltip, { left: tooltipLeft, backgroundColor: t.c.text, borderRadius: Math.min(8, t.radius) }]} pointerEvents="none">
+          <Text style={[styles.tooltipValue, font(t, 'strong', 13), { color: t.c.surface }]}>{hover.mgdl} mg/dL</Text>
+          <Text style={[styles.tooltipTime, font(t, 'body', 11), { color: t.c.surface }]}>{fmtTime(hover.timestamp)}</Text>
         </View>
       )}
-      {!readings.length && <Text style={styles.empty}>Pas encore de données sur 24 h</Text>}
+      {!readings.length && <Text style={[styles.empty, font(t, 'body', 14), { color: t.c.textDim }]}>Pas encore de données sur 24 h</Text>}
     </View>
   );
 }
@@ -138,12 +142,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -6,
     width: 120,
-    backgroundColor: colors.textPrimary,
-    borderRadius: 8,
     paddingVertical: 4,
     alignItems: 'center',
   },
-  tooltipValue: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  tooltipTime: { color: '#ddd', fontSize: 11 },
-  empty: { position: 'absolute', top: HEIGHT / 2 - 10, width: '100%', textAlign: 'center', color: colors.textSecondary },
+  tooltipValue: { color: '#fff' },
+  tooltipTime: { color: '#ddd', opacity: 0.85 },
+  empty: { position: 'absolute', top: HEIGHT / 2 - 10, width: '100%', textAlign: 'center' },
 });

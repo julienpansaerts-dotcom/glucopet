@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { isAppleHealthSupported, requestAppleHealthAccess } from '../data/appleHealth';
 import { SCENARIOS } from '../data/simulatedSource';
 import type { Settings } from '../state/usePet';
-import { colors } from '../theme';
+import { STYLE_ORDER, THEMES, font, label, optionBox, useTheme, type Theme } from '../themes';
+import { PetArt } from './pets/arts';
 import { DiabetesPicker } from './DiabetesPicker';
 
 interface Props {
@@ -17,6 +18,8 @@ interface Props {
 }
 
 export function SettingsSheet({ visible, onClose, settings, name, onChange, onRename, onReset }: Props) {
+  const t = useTheme();
+  const styles = useMemo(() => makeStyles(t), [t]);
   const [draftName, setDraftName] = useState(name);
   const [confirmReset, setConfirmReset] = useState(false);
   const [healthNote, setHealthNote] = useState<string | null>(null);
@@ -50,6 +53,35 @@ export function SettingsSheet({ visible, onClose, settings, name, onChange, onRe
           </Pressable>
         </View>
 
+        <Text style={styles.section}>Style</Text>
+        <View accessibilityRole="radiogroup">
+          {STYLE_ORDER.map((id) => {
+            const th = THEMES[id];
+            const selected = id === settings.style;
+            return (
+              <Pressable
+                key={id}
+                onPress={() => onChange({ style: id })}
+                style={[optionBox(t, selected), styles.styleRow]}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`${th.label} : ${th.description}`}
+              >
+                <View style={[styles.preview, { backgroundColor: th.id === 'classic' ? '#fff1e8' : th.c.bg }]}>
+                  <PetArt style={id} expression="happy" size={44} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.optionTitle}>
+                    {selected ? '● ' : '○ '}
+                    {th.label}
+                  </Text>
+                  <Text style={styles.optionDesc}>{th.description}</Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+
         <Text style={styles.section}>Ta créature</Text>
         <TextInput
           value={draftName}
@@ -68,7 +100,7 @@ export function SettingsSheet({ visible, onClose, settings, name, onChange, onRe
         <Text style={styles.section}>Source des données</Text>
         <Pressable
           onPress={() => onChange({ source: 'simulated' })}
-          style={[styles.option, simulated && styles.optionSelected]}
+          style={optionBox(t, simulated)}
           accessibilityRole="radio"
           accessibilityState={{ selected: simulated }}
         >
@@ -78,7 +110,7 @@ export function SettingsSheet({ visible, onClose, settings, name, onChange, onRe
         <Pressable
           onPress={chooseAppleHealth}
           disabled={!appleSupported}
-          style={[styles.option, !simulated && styles.optionSelected, !appleSupported && styles.optionDisabled]}
+          style={[optionBox(t, !simulated), !appleSupported && styles.optionDisabled]}
           accessibilityRole="radio"
           accessibilityState={{ selected: !simulated, disabled: !appleSupported }}
         >
@@ -101,7 +133,7 @@ export function SettingsSheet({ visible, onClose, settings, name, onChange, onRe
                 <Pressable
                   key={s.id}
                   onPress={() => onChange({ scenario: s.id })}
-                  style={[styles.option, selected && styles.optionSelected]}
+                  style={optionBox(t, selected)}
                   accessibilityRole="radio"
                   accessibilityState={{ selected }}
                 >
@@ -119,7 +151,7 @@ export function SettingsSheet({ visible, onClose, settings, name, onChange, onRe
                 <Text style={styles.optionTitle}>Simuler le retard d'Apple Santé</Text>
                 <Text style={styles.optionDesc}>L'appli Dexcom écrit dans Santé avec environ 3 h de décalage.</Text>
               </View>
-              <Switch value={settings.appleHealthDelay} onValueChange={(v) => onChange({ appleHealthDelay: v })} />
+              <Switch trackColor={{ true: t.id === 'classic' ? undefined : t.c.accent, false: undefined }} value={settings.appleHealthDelay} onValueChange={(v) => onChange({ appleHealthDelay: v })} />
             </View>
           </>
         )}
@@ -142,20 +174,24 @@ export function SettingsSheet({ visible, onClose, settings, name, onChange, onRe
   );
 }
 
-const styles = StyleSheet.create({
-  sheet: { flex: 1, backgroundColor: colors.background, padding: 20 },
-  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  title: { fontSize: 24, fontWeight: '700', color: colors.textPrimary },
-  done: { fontSize: 17, fontWeight: '600', color: colors.accent },
-  section: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, textTransform: 'uppercase', marginTop: 22, marginBottom: 8 },
-  input: { backgroundColor: colors.surface, borderRadius: 12, padding: 14, fontSize: 16, borderWidth: 1, borderColor: colors.grid },
-  option: { backgroundColor: colors.surface, borderRadius: 12, padding: 14, marginBottom: 8, borderWidth: 2, borderColor: 'transparent' },
-  optionSelected: { borderColor: colors.accent },
-  optionDisabled: { opacity: 0.5 },
-  optionTitle: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
-  optionDesc: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surface, borderRadius: 12, padding: 14, marginTop: 8 },
-  note: { fontSize: 12, color: colors.textSecondary, marginTop: 2, marginBottom: 6, lineHeight: 17 },
-  reset: { backgroundColor: colors.surface, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: colors.critical },
-  resetText: { color: colors.critical, fontWeight: '600', textAlign: 'center' },
-});
+function makeStyles(t: Theme) {
+  const c = t.c;
+  const box = { backgroundColor: c.surface, borderRadius: Math.min(12, t.radius), borderWidth: Math.max(1, t.borderWidth), borderColor: t.borderWidth ? c.border : c.grid };
+  return StyleSheet.create({
+    sheet: { flex: 1, backgroundColor: c.bg, padding: 20 },
+    titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+    title: { ...font(t, 'title', 24), color: c.onBg },
+    done: { ...font(t, 'strong', 17), color: t.id === 'lcd' ? c.onBg : t.id === 'cozy' || t.id === 'voxel' ? c.text : c.accent },
+    section: { ...label(t, 13), color: c.onBgDim, marginTop: 22, marginBottom: 8, textTransform: 'uppercase' },
+    input: { ...box, ...font(t, 'body', 16), color: c.text, padding: 14 },
+    styleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+    preview: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', borderRadius: Math.min(10, t.radius) },
+    optionDisabled: { opacity: 0.5 },
+    optionTitle: { ...font(t, 'strong', 15), color: c.text },
+    optionDesc: { ...font(t, 'body', 13), color: c.textDim, marginTop: 2 },
+    switchRow: { ...box, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginTop: 8 },
+    note: { ...font(t, 'body', 12), color: c.onBgDim, marginTop: 2, marginBottom: 6, lineHeight: 17 * t.scale },
+    reset: { ...box, padding: 14, borderWidth: 2, borderColor: c.critical },
+    resetText: { ...font(t, 'strong', 15), color: t.id === 'lcd' ? c.text : c.critical, textAlign: 'center' },
+  });
+}

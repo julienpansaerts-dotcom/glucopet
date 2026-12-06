@@ -14,6 +14,7 @@ import {
 } from '../game/petEngine';
 import { analyzeWeek, type DiabetesStatus } from '../game/insights';
 import { loadJson, saveJson } from './storage';
+import { isStyleId, type StyleId } from '../themes';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REFRESH_MS = 60 * 1000;
@@ -27,9 +28,11 @@ export interface Settings {
   appleHealthDelay: boolean;
   /** Réponse à « Es-tu diabétique ? » ; null = pas encore demandé (écran d'accueil). */
   diabetes: DiabetesStatus | null;
+  /** Style graphique de l'appli. */
+  style: StyleId;
 }
 
-const DEFAULT_SETTINGS: Settings = { source: 'simulated', scenario: 'typical', appleHealthDelay: true, diabetes: null };
+const DEFAULT_SETTINGS: Settings = { source: 'simulated', scenario: 'typical', appleHealthDelay: true, diabetes: null, style: 'classic' };
 
 function makeSource(settings: Settings): GlucoseSource {
   if (settings.source === 'appleHealth') {
@@ -56,12 +59,20 @@ export function usePet() {
   useEffect(() => {
     (async () => {
       const [s, p] = await Promise.all([loadJson<Settings>('settings'), loadJson<PetProfile>('profile')]);
-      setSettings({ ...DEFAULT_SETTINGS, ...s });
+      const merged = { ...DEFAULT_SETTINGS, ...s };
+      if (!isStyleId(merged.style)) merged.style = 'classic';
+      setSettings(merged);
       setProfile(p ?? newProfile(Date.now()));
     })();
   }, []);
 
-  const source = useMemo(() => (settings ? makeSource(settings) : null), [settings]);
+  // La source ne dépend que de ces réglages (changer de style ne relit pas les données).
+  const sourceKey = settings ? `${settings.source}|${settings.scenario}|${settings.appleHealthDelay}` : null;
+  const source = useMemo(
+    () => (settings ? makeSource(settings) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sourceKey],
+  );
 
   const refresh = useCallback(async () => {
     if (!source) return;
