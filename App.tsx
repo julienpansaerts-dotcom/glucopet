@@ -6,6 +6,8 @@ import { Pet } from './src/components/Pet';
 import { GlucoseChart } from './src/components/GlucoseChart';
 import { StatBar } from './src/components/StatBar';
 import { SettingsSheet } from './src/components/SettingsSheet';
+import { CoachCard } from './src/components/CoachCard';
+import { Onboarding } from './src/components/Onboarding';
 import { usePet } from './src/state/usePet';
 import type { Expression, Trend, Zone } from './src/game/petEngine';
 import { colors } from './src/theme';
@@ -140,6 +142,8 @@ function Home() {
           />
         </View>
 
+        <CoachCard insights={pet.insights} status={settings.diabetes ?? 'unspecified'} now={pet.now} name={profile.name} />
+
         <View style={styles.card}>
           <View style={styles.chartHeader}>
             <Text style={styles.cardTitle}>Glycémie, dernières 24 h</Text>
@@ -156,6 +160,15 @@ function Home() {
           l'appli Dexcom officielle.
         </Text>
       </ScrollView>
+
+      <Onboarding
+        visible={settings.diabetes === null}
+        defaultName={profile.name}
+        onDone={(name, diabetes) => {
+          pet.rename(name);
+          pet.updateSettings({ diabetes });
+        }}
+      />
 
       <SettingsSheet
         visible={settingsOpen}
